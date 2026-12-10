@@ -1,0 +1,42 @@
+{
+  "_comment": "Politica IAM de ejemplo para la API de ordenes. NO se aplica automaticamente con Terraform: es una plantilla de minimo privilegio que el entorno de AWS debe adjuntar al rol o usuario que ejecuta la API. Las claves que empiezan por '_' son comentarios; eliminarlas antes de pegar el documento en la consola de IAM o en aws iam put-user-policy.",
+  "_usage": "Reemplazar el marcador <ORDERS_TABLE_ARN> por el ARN real de aws_dynamodb_table.orders expuesto como output 'table_arn' del modulo modules/orders-table (por ejemplo, el output de module.orders_table.table_arn que consumen environments/local y environments/dev). No usar '*' como Resource ni ampliar Actions a dynamodb:*: la API solo necesita estas cinco operaciones sobre esta tabla.",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "OrdersTableItemOperations",
+      "_comment": "CRUD por clave primaria: crear y reemplazar una orden con PutItem, leerla con GetItem, modificar sus campos con UpdateItem y borrarla con DeleteItem. Todas exigen conocer la clave 'id' y quedan acotadas al ARN de la tabla de ordenes.",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem"
+      ],
+      "Resource": "<ORDERS_TABLE_ARN>"
+    },
+    {
+      "Sid": "OrdersTableScanForInterfaceListing",
+      "_comment": "Scan se concede aparte porque recorre la tabla y es la operacion mas costosa. Solo se permite para el listado de la interfaz y con proyeccion de atributos: la peticion debe usar Select=SPECIFIC_ATTRIBUTES y limitarse a los atributos de orden que la UI muestra, evitando exponer datos que la pantalla no necesita.",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:Scan"
+      ],
+      "Resource": "<ORDERS_TABLE_ARN>",
+      "Condition": {
+        "StringEquals": {
+          "dynamodb:Select": "SPECIFIC_ATTRIBUTES"
+        },
+        "ForAllValues:StringEquals": {
+          "dynamodb:Attributes": [
+            "id",
+            "customerName",
+            "status",
+            "total",
+            "createdAt"
+          ]
+        }
+      }
+    }
+  ]
+}
